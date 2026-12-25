@@ -85,7 +85,9 @@ async def once(key, producer):
         return await producer()
     if key not in current.tasks:
         current.tasks[key] = asyncio.create_task(producer())
-    return await current.tasks[key]
+    # Shield: one cancelled caller must not cancel the task its siblings share.
+    # The budget middleware cancels whatever is still pending at request end.
+    return await asyncio.shield(current.tasks[key])
 
 
 class RequestBudgetMiddleware:
