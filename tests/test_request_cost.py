@@ -408,7 +408,10 @@ def test_the_primary_call_decides_the_error(primary, other, status):
 
 def test_a_cancelled_caller_leaves_the_shared_call_running():
     async def run():
+        started = []
+
         async def produce():
+            started.append(1)
             await asyncio.sleep(0.02)
             return "value"
 
@@ -418,7 +421,10 @@ def test_a_cancelled_caller_leaves_the_shared_call_running():
             second = asyncio.ensure_future(runtime.once("k", produce))
             await asyncio.sleep(0)
             first.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await first
             assert await second == "value"
+            assert started == [1]
         finally:
             runtime.state.reset(token)
 
