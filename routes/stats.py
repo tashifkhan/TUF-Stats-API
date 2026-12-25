@@ -1,3 +1,5 @@
+import asyncio
+
 from fastapi import APIRouter, Query
 
 from models.canonical import make_envelope
@@ -18,8 +20,9 @@ async def get_stats_svg(
         description="Comma-separated topics to exclude from the topic bars",
     ),
 ):
-    progress_payload = await fetch_dsa_progress(username)
-    subjects_payload = await fetch_subjects_progress(username)
+    progress_payload, subjects_payload = await asyncio.gather(
+        fetch_dsa_progress(username), fetch_subjects_progress(username)
+    )
     data = canonical_mapper.stats_from(progress_payload, subjects_payload)
     return stats_svg_response(
         "tuf",
@@ -32,8 +35,9 @@ async def get_stats_svg(
 
 @router.get("/{username}/stats")
 async def get_stats(username: str):
-    progress_payload = await fetch_dsa_progress(username)
-    subjects_payload = await fetch_subjects_progress(username)
+    progress_payload, subjects_payload = await asyncio.gather(
+        fetch_dsa_progress(username), fetch_subjects_progress(username)
+    )
     return make_envelope(
         username,
         canonical_mapper.stats_from(progress_payload, subjects_payload),
