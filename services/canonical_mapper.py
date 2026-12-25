@@ -18,7 +18,13 @@ from models.canonical import (
     TopicCount,
     YearContribution,
 )
-from services.client import fetch_dsa_progress, fetch_heatmap_year, fetch_profile, fetch_subjects_progress
+from services.client import (
+    fetch_dsa_progress,
+    fetch_heatmap_year,
+    fetch_profile,
+    fetch_subjects_progress,
+    gather_primary,
+)
 from services.heatmap_window import window_heatmap
 
 
@@ -213,7 +219,7 @@ def summary_from(card: Card) -> Summary:
 
 async def build_summary(username: str) -> Summary:
     """Solved count and active days only; profile and subjects are not shown."""
-    progress_payload, raw_heatmap = await asyncio.gather(
+    progress_payload, raw_heatmap = await gather_primary(
         fetch_dsa_progress(username), build_heatmap(username)
     )
     return summary_from(Card(
