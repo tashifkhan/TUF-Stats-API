@@ -211,6 +211,18 @@ def summary_from(card: Card) -> Summary:
     )
 
 
+async def build_summary(username: str) -> Summary:
+    """Solved count and active days only; profile and subjects are not shown."""
+    progress_payload, raw_heatmap = await asyncio.gather(
+        fetch_dsa_progress(username), build_heatmap(username)
+    )
+    return summary_from(Card(
+        username=username,
+        stats=stats_from(progress_payload),
+        heatmap=window_heatmap(raw_heatmap, "all", None),
+    ))
+
+
 async def build_card(username: str) -> Card:
     progress_payload, profile_payload, subjects_payload, raw_heatmap = await asyncio.gather(
         fetch_dsa_progress(username),
