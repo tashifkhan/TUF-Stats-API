@@ -1,3 +1,4 @@
+import asyncio
 import os
 import json
 from core.runtime import http_client, remaining
@@ -61,6 +62,28 @@ async def _fetch_json(path: str, params: Optional[Dict[str, Any]] = None) -> Dic
 
 async def fetch_json(path, params=None):
     return await source('tuf:'+path+json.dumps(params, sort_keys=True), lambda: _fetch_json(path, params))
+
+
+async def gather_primary(primary, *others):
+    """Run everything at once, but let the first call decide.
+
+    Its error wins whatever finishes first, and the rest are cancelled. Once it has
+    found the user, a 404 from another call is an upstream fault, not a missing user.
+    """
+    tasks = [asyncio.ensure_future(call) for call in (primary, *others)]
+    try:
+        results = [await tasks[0]]
+        try:
+            results += await asyncio.gather(*tasks[1:])
+        except HTTPException as exc:
+            if exc.status_code == 404:
+                raise HTTPException(status_code=502, detail="TUF upstream returned an error") from exc
+            raise
+        return results
+    finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def fetch_profile(username: str) -> Dict[str, Any]:

@@ -367,3 +367,30 @@ def test_telemetry_stays_inside_the_invocation_limit(monkeypatch):
     assert len(sent) == 1
     asyncio.run(call(0.15))  # nothing left, so no attempt
     assert len(sent) == 1
+
+
+@pytest.mark.parametrize("primary, other, status", [(502, 404, 502), (404, 502, 404), (None, 404, 502), (None, 503, 503)])
+def test_the_primary_call_decides_the_error(primary, other, status):
+    from services.client import gather_primary
+
+    running = set()
+
+    async def call(name, delay, code):
+        running.add(name)
+        try:
+            await asyncio.sleep(delay)
+            if code:
+                raise HTTPException(code, "failed")
+            return name
+        finally:
+            running.discard(name)
+
+    async def run():
+        # The other call fails first, before the primary has an answer.
+        with pytest.raises(HTTPException) as error:
+            await gather_primary(call("primary", 0.02, primary), call("other", 0, other), call("slow", 60, None))
+        assert error.value.status_code == status
+        assert running == set()
+        assert await gather_primary(call("a", 0.01, None), call("b", 0, None)) == ["a", "b"]
+
+    asyncio.run(run())
