@@ -7,6 +7,7 @@ from core.middleware import CacheRateLimitMiddleware
 from routes.badges import router as badges_router
 from routes.contests import router as contests_router
 from routes.docs import router as docs_router
+from routes.docs_shared import add_docs_headers
 from routes.heatmap import router as heatmap_router
 from routes.profile import router as profile_router
 from routes.rating import router as rating_router
@@ -33,6 +34,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+add_docs_headers(app)
 app.include_router(docs_router)
 app.include_router(profile_router)
 app.include_router(stats_router)
