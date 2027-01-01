@@ -2,7 +2,7 @@ from fastapi import APIRouter, Query
 
 from models.canonical import make_envelope
 from services import canonical_mapper
-from services.client import fetch_dsa_progress, fetch_subjects_progress
+from services.client import fetch_dsa_progress, fetch_subjects_progress, gather_primary
 from services.stats_svg import parse_exclude_list, stats_svg_response
 
 
@@ -18,8 +18,9 @@ async def get_stats_svg(
         description="Comma-separated topics to exclude from the topic bars",
     ),
 ):
-    progress_payload = await fetch_dsa_progress(username)
-    subjects_payload = await fetch_subjects_progress(username)
+    progress_payload, subjects_payload = await gather_primary(
+        fetch_dsa_progress(username), fetch_subjects_progress(username)
+    )
     data = canonical_mapper.stats_from(progress_payload, subjects_payload)
     return stats_svg_response(
         "tuf",
@@ -32,8 +33,9 @@ async def get_stats_svg(
 
 @router.get("/{username}/stats")
 async def get_stats(username: str):
-    progress_payload = await fetch_dsa_progress(username)
-    subjects_payload = await fetch_subjects_progress(username)
+    progress_payload, subjects_payload = await gather_primary(
+        fetch_dsa_progress(username), fetch_subjects_progress(username)
+    )
     return make_envelope(
         username,
         canonical_mapper.stats_from(progress_payload, subjects_payload),

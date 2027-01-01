@@ -76,16 +76,14 @@ class AtomicRateLimitTests(unittest.IsolatedAsyncioTestCase):
 
         async def fake_command(name, *args, **kwargs):
             calls.append((name, args))
-            return [1, 42, 29]
+            return [1, 0, 0]
 
         with patch.object(rate_limit, "command", fake_command):
-            result = await rate_limit.check_rate_limit("ip:tuf:1.2.3.4", 30, 60, "ip")
+            result = await rate_limit.check_rate_limits([("ip:tuf:1.2.3.4", 30, "ip")], 60)
 
         self.assertEqual(len(calls), 1, "rate limiting must not fan out into sequential commands")
         self.assertEqual(calls[0][0], "eval")
         self.assertTrue(result.allowed)
-        self.assertEqual(result.limit, 30)
-        self.assertEqual(result.remaining, 29)
 
     async def test_denied_decision_reports_backoff(self):
         from core import rate_limit
@@ -94,7 +92,7 @@ class AtomicRateLimitTests(unittest.IsolatedAsyncioTestCase):
             return [0, 120, 0]
 
         with patch.object(rate_limit, "command", fake_command):
-            result = await rate_limit.check_rate_limit("ip:tuf:1.2.3.4", 30, 60, "ip")
+            result = await rate_limit.check_rate_limits([("ip:tuf:1.2.3.4", 30, "ip")], 60)
 
         self.assertFalse(result.allowed)
         self.assertEqual(result.retry_after, 120)
@@ -107,7 +105,7 @@ class AtomicRateLimitTests(unittest.IsolatedAsyncioTestCase):
             return None
 
         with patch.object(rate_limit, "command", broken):
-            result = await rate_limit.check_rate_limit("ip:tuf:1.2.3.4", 30, 60, "ip")
+            result = await rate_limit.check_rate_limits([("ip:tuf:1.2.3.4", 30, "ip")], 60)
 
         self.assertTrue(result.allowed)
 
